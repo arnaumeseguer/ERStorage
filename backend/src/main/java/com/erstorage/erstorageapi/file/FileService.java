@@ -152,7 +152,8 @@ public class FileService {
         }
 
         String contentType = type.servedContentType(file.getContentType(), file.getName());
-        String url = storageService.createViewUrl(file.getStorageKey(), contentType, PREVIEW_LINK_VALIDITY);
+        String url = storageService.createViewUrl(file.getStorageKey(), file.getName(), contentType,
+                PREVIEW_LINK_VALIDITY);
         return new PreviewUrlResponse(url, type, PREVIEW_LINK_VALIDITY.toSeconds());
     }
 
