@@ -8,7 +8,8 @@ public record FolderResponse(
         String name,
         UUID parentId,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        Instant deletedAt
 ) {
     public static FolderResponse from(Folder folder) {
         UUID parentId = folder.getParent() == null ? null : folder.getParent().getId();
@@ -17,7 +18,8 @@ public record FolderResponse(
                 folder.getName(),
                 parentId,
                 folder.getCreatedAt(),
-                folder.getUpdatedAt()
+                folder.getUpdatedAt(),
+                folder.getDeletedAt()
         );
     }
 }

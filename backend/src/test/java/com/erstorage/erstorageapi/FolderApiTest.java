@@ -80,7 +80,7 @@ class FolderApiTest extends IntegrationTestBase {
     }
 
     @Test
-    void deletingAFolderRemovesEverythingInsideAndGivesTheSpaceBack() {
+    void deletingAFolderForGoodRemovesEverythingInsideAndGivesTheSpaceBack() {
         String token = registerAndLogin(uniqueEmail());
         FolderResponse work = createFolder(token, "Work", null).getBody();
         FolderResponse year = createFolder(token, "2026", work.id()).getBody();
@@ -88,8 +88,15 @@ class FolderApiTest extends IntegrationTestBase {
         upload(token, "invoice.txt", "abcde", year.id(), FileResponse.class);
         assertThat(usedBytes(token)).isEqualTo(8);
 
-        ResponseEntity<Void> response = client.delete()
+        client.delete()
                 .uri("/api/v1/folders/{id}", work.id())
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .retrieve()
+                .toBodilessEntity();
+        assertThat(usedBytes(token)).isEqualTo(8);
+
+        ResponseEntity<Void> response = client.delete()
+                .uri("/api/v1/trash/folders/{id}", work.id())
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .retrieve()
                 .toBodilessEntity();

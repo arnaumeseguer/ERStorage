@@ -275,9 +275,11 @@ export class BrowserPage {
   }
 
   protected deleteMessage(target: BrowserItem): string {
-    return target.kind === 'folder'
-      ? `“${target.item.name}” and everything inside it will be deleted. This can't be undone.`
-      : `“${target.item.name}” will be deleted. This can't be undone.`;
+    const what =
+      target.kind === 'folder'
+        ? `“${target.item.name}” and everything inside it`
+        : `“${target.item.name}”`;
+    return `${what} will go to the trash. You can restore it from there for 30 days.`;
   }
 
   protected download(file: FileResponse): void {
@@ -415,7 +417,7 @@ export class BrowserPage {
       { label: 'Rename', icon: LucidePencil, action: () => this.openDialog({ type: 'rename', target }), separated: true },
       { label: 'Move to…', icon: LucideFolderInput, action: () => this.openDialog({ type: 'move', target }) },
       {
-        label: 'Delete',
+        label: 'Move to trash',
         icon: LucideTrash2,
         action: () => this.openDialog({ type: 'delete', target }),
         danger: true,

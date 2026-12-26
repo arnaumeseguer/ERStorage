@@ -1,12 +1,12 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { LucideFolder, LucideLogOut } from '@lucide/angular';
+import { LucideFolder, LucideLogOut, LucideTrash2 } from '@lucide/angular';
 import { AuthService } from '../../../core/auth.service';
 import { FileSizePipe } from '../../../shared/file-size-pipe';
 
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink, RouterLinkActive, FileSizePipe, LucideFolder, LucideLogOut],
+  imports: [RouterLink, RouterLinkActive, FileSizePipe, LucideFolder, LucideLogOut, LucideTrash2],
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',
 })

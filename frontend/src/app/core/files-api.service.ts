@@ -9,6 +9,7 @@ import {
   FolderContentsResponse,
   FolderResponse,
   PreviewUrlResponse,
+  TrashResponse,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -59,6 +60,29 @@ export class FilesApiService {
       reportProgress: true,
       observe: 'events',
     });
+  }
+
+  // ---------- trash (remove() above moves things into it) ----------
+
+  getTrash(): Observable<TrashResponse> {
+    return this.http.get<TrashResponse>(`${this.baseUrl}/trash`);
+  }
+
+  restore(target: BrowserItem): Observable<unknown> {
+    return this.http.post(`${this.trashUrlOf(target)}/restore`, null);
+  }
+
+  deleteForever(target: BrowserItem): Observable<unknown> {
+    return this.http.delete(this.trashUrlOf(target));
+  }
+
+  emptyTrash(): Observable<unknown> {
+    return this.http.delete(`${this.baseUrl}/trash`);
+  }
+
+  private trashUrlOf(target: BrowserItem): string {
+    const collection = target.kind === 'folder' ? 'folders' : 'files';
+    return `${this.baseUrl}/trash/${collection}/${target.item.id}`;
   }
 
   private urlOf(target: BrowserItem): string {

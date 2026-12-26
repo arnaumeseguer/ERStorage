@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.endsWith;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
@@ -101,13 +102,15 @@ class PreviewApiTest extends IntegrationTestBase {
         String token = registerAndLogin(uniqueEmail());
         FileResponse file = uploadBytes(token, "photo.png", png(100, 100), null, FileResponse.class).getBody();
 
-        client.delete()
-                .uri("/api/v1/files/{id}", file.id())
-                .header(HttpHeaders.AUTHORIZATION, bearer(token))
-                .retrieve()
-                .toBodilessEntity();
+        for (String uri : new String[]{"/api/v1/files/{id}", "/api/v1/trash/files/{id}"}) {
+            client.delete()
+                    .uri(uri, file.id())
+                    .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                    .retrieve()
+                    .toBodilessEntity();
+        }
 
-        verify(storageService).delete(endsWith("-thumb"));
+        verify(storageService).deleteAll(argThat(keys -> keys.stream().anyMatch(key -> key.endsWith("-thumb"))));
     }
 
     @Test

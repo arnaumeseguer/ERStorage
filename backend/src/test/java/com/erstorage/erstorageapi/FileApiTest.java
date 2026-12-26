@@ -65,7 +65,7 @@ class FileApiTest extends IntegrationTestBase {
     }
 
     @Test
-    void deletingAFileGivesTheSpaceBackAndRemovesTheBytes() {
+    void deletingAFileMovesItToTheTrashAndKeepsItsBytes() {
         String token = registerAndLogin(uniqueEmail());
         FileResponse file = upload(token, "temp.txt", "temporary", FileResponse.class).getBody();
 
@@ -76,7 +76,8 @@ class FileApiTest extends IntegrationTestBase {
                 .toBodilessEntity();
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        assertThat(usedBytes(token)).isZero();
-        verify(storageService).delete(startsWith("users/"));
+        assertThat(usedBytes(token)).isEqualTo(9);
+        verify(storageService, never()).delete(anyString());
+        verify(storageService, never()).deleteAll(any());
     }
 }

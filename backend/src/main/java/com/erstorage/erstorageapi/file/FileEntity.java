@@ -32,6 +32,9 @@ public class FileEntity {
 
     private String thumbnailKey;
 
+    /** When it was moved to the trash, or null if it is in use. */
+    private Instant deletedAt;
+
     @CreationTimestamp
     @Column(updatable = false)
     private Instant createdAt;
@@ -63,6 +66,22 @@ public class FileEntity {
         this.thumbnailKey = thumbnailKey;
     }
 
+    public void moveToTrash(Instant when) {
+        this.deletedAt = when;
+    }
+
+    /** Takes it out of the trash, into newFolder (null = My files) and with newName, which must be free there. */
+    public void restore(Folder newFolder, String newName) {
+        this.deletedAt = null;
+        this.folder = newFolder;
+        this.name = newName;
+    }
+
+    /** True if the file is in the trash, or inside a folder that is. */
+    public boolean isInTrash() {
+        return deletedAt != null || (getFolder() != null && getFolder().isInTrash());
+    }
+
     public UUID getId() {return id;}
     public UUID getOwnerId() {return ownerId;}
     public Folder getFolder() {return folder;}
@@ -73,5 +92,6 @@ public class FileEntity {
     public String getThumbnailKey() {return thumbnailKey;}
     public Instant getCreatedAt() {return createdAt;}
     public Instant getUpdatedAt() {return updatedAt;}
+    public Instant getDeletedAt() {return deletedAt;}
 
 }

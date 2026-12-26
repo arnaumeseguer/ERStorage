@@ -3,32 +3,27 @@ package com.erstorage.erstorageapi.folder;
 import com.erstorage.erstorageapi.file.FileRepository;
 import com.erstorage.erstorageapi.file.FileResponse;
 import com.erstorage.erstorageapi.file.FileResponseMapper;
-import com.erstorage.erstorageapi.file.StoredObject;
-import com.erstorage.erstorageapi.storage.StorageService;
-import com.erstorage.erstorageapi.user.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.*;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 @Service
 public class FolderService {
 
     private final FolderRepository folderRepository;
     private final FileRepository fileRepository;
-    private final UserRepository userRepository;
-    private final StorageService storageService;
     private final FileResponseMapper fileResponses;
 
     public FolderService(FolderRepository folderRepository, FileRepository fileRepository,
-                         UserRepository userRepository, StorageService storageService,
                          FileResponseMapper fileResponses) {
         this.folderRepository = folderRepository;
         this.fileRepository = fileRepository;
-        this.userRepository = userRepository;
-        this.storageService = storageService;
         this.fileResponses = fileResponses;
     }
 
@@ -37,13 +32,13 @@ public class FolderService {
     @Transactional(readOnly = true)
     public FolderContentsResponse getFolderContents(UUID ownerId) {
         List<FolderResponse> folders = folderRepository
-                .findByOwnerIdAndParentIsNullOrderByNameAsc(ownerId)
+                .findByOwnerIdAndParentIsNullAndDeletedAtIsNullOrderByNameAsc(ownerId)
                 .stream()
                 .map(FolderResponse::from)
                 .toList();
 
         List<FileResponse> files = fileRepository
-                .findByOwnerIdAndFolderIsNullOrderByNameAsc(ownerId)
+                .findByOwnerIdAndFolderIsNullAndDeletedAtIsNullOrderByNameAsc(ownerId)
                 .stream()
                 .map(fileResponses::toResponse)
                 .toList();
@@ -56,13 +51,13 @@ public class FolderService {
         Folder folder = findOwned(ownerId, folderId);
 
         List<FolderResponse> subfolders = folderRepository
-                .findByOwnerIdAndParentIdOrderByNameAsc(ownerId, folder.getId())
+                .findByOwnerIdAndParentIdAndDeletedAtIsNullOrderByNameAsc(ownerId, folder.getId())
                 .stream()
                 .map(FolderResponse::from)
                 .toList();
 
         List<FileResponse> files = fileRepository
-                .findByOwnerIdAndFolderIdOrderByNameAsc(ownerId, folder.getId())
+                .findByOwnerIdAndFolderIdAndDeletedAtIsNullOrderByNameAsc(ownerId, folder.getId())
                 .stream()
                 .map(fileResponses::toResponse)
                 .toList();
@@ -112,42 +107,26 @@ public class FolderService {
         return FolderResponse.from(folder);
     }
 
+    /** Moves the folder, with everything inside, to the trash. TrashService restores it or deletes it for good. */
     @Transactional
     public void delete(UUID ownerId, UUID folderId) {
         Folder folder = findOwned(ownerId, folderId);
-
-        List<UUID> folderIds = collectSubtreeIds(ownerId, folder.getId());
-        List<StoredObject> storedObjects = fileRepository.findStoredObjectsInFolders(ownerId, folderIds);
-
-        long totalBytes = storedObjects.stream().mapToLong(StoredObject::sizeBytes).sum();
-        List<String> storageKeys = new ArrayList<>();
-        for (StoredObject object : storedObjects) {
-            storageKeys.add(object.storageKey());
-            if (object.thumbnailKey() != null) {
-                storageKeys.add(object.thumbnailKey());
-            }
-        }
-
-        folderRepository.delete(folder);
-        folderRepository.flush();
-
-        if (totalBytes > 0) {
-            userRepository.releaseStorage(ownerId, totalBytes);
-        }
-        storageService.deleteAll(storageKeys);
+        folder.moveToTrash(Instant.now());
     }
 
     // --------------> helpers <--------------
 
+    /** A folder of this user that is in use: one in the trash, or inside one that is, counts as not found. */
     private Folder findOwned(UUID ownerId, UUID folderId) {
         return folderRepository.findByIdAndOwnerId(folderId, ownerId)
+                .filter(folder -> !folder.isInTrash())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Folder not found"));
     }
 
     private void ensureNameAvailable(UUID ownerId, Folder parent, String name) {
         boolean taken = parent == null
-                ? folderRepository.existsByOwnerIdAndParentIsNullAndName(ownerId, name)
-                : folderRepository.existsByOwnerIdAndParentIdAndName(ownerId, parent.getId(), name);
+                ? folderRepository.existsByOwnerIdAndParentIsNullAndNameAndDeletedAtIsNull(ownerId, name)
+                : folderRepository.existsByOwnerIdAndParentIdAndNameAndDeletedAtIsNull(ownerId, parent.getId(), name);
 
         if (taken) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A folder named '" + name + "' already exists");
@@ -173,20 +152,5 @@ public class FolderService {
             current = current.getParent();
         }
         return false;
-    }
-
-    private List<UUID> collectSubtreeIds(UUID ownerId, UUID rootId) {
-        List<UUID> ids = new ArrayList<>();
-        Deque<UUID> toVisit = new ArrayDeque<>();
-        toVisit.push(rootId);
-
-        while (!toVisit.isEmpty()) {
-            UUID current = toVisit.pop();
-            ids.add(current);
-            for (UUID childId : folderRepository.findChildIds(ownerId, current)) {
-                toVisit.push(childId);
-            }
-        }
-        return ids;
     }
 }
