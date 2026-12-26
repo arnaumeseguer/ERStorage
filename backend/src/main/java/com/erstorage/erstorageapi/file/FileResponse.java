@@ -14,7 +14,8 @@ public record FileResponse(
         PreviewType previewType,
         String thumbnailUrl,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        Instant deletedAt
 ) {
     /** thumbnailUrl is a temporary link to the file's thumbnail, or null if it has none. */
     public static FileResponse from(FileEntity file, String thumbnailUrl) {
@@ -28,7 +29,8 @@ public record FileResponse(
                 PreviewType.of(file.getContentType(), file.getName()),
                 thumbnailUrl,
                 file.getCreatedAt(),
-                file.getUpdatedAt()
+                file.getUpdatedAt(),
+                file.getDeletedAt()
         );
     }
 }

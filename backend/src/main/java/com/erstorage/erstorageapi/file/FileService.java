@@ -21,6 +21,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -198,17 +199,11 @@ public class FileService {
 
     // ---------- delete ----------
 
+    /** Moves the file to the trash. It keeps using space until TrashService deletes it for good. */
     @Transactional
     public void delete(UUID ownerId, UUID fileId) {
         FileEntity file = findOwnedFile(ownerId, fileId);
-
-        fileRepository.delete(file);
-        fileRepository.flush();
-        userRepository.releaseStorage(ownerId, file.getSizeBytes());
-        storageService.delete(file.getStorageKey());
-        if (file.getThumbnailKey() != null) {
-            storageService.delete(file.getThumbnailKey());
-        }
+        file.moveToTrash(Instant.now());
     }
 
     // ---------- helpers ----------
@@ -220,6 +215,7 @@ public class FileService {
 
     private FileEntity findOwnedFile(UUID ownerId, UUID fileId) {
         return fileRepository.findByIdAndOwnerId(fileId, ownerId)
+                .filter(file -> !file.isInTrash())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "File not found"));
     }
 
@@ -270,13 +266,14 @@ public class FileService {
 
     private Folder findOwnedFolder(UUID ownerId, UUID folderId) {
         return folderRepository.findByIdAndOwnerId(folderId, ownerId)
+                .filter(folder -> !folder.isInTrash())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Folder not found"));
     }
 
     private void ensureNameAvailable(UUID ownerId, Folder folder, String name) {
         boolean taken = folder == null
-                ? fileRepository.existsByOwnerIdAndFolderIsNullAndName(ownerId, name)
-                : fileRepository.existsByOwnerIdAndFolderIdAndName(ownerId, folder.getId(), name);
+                ? fileRepository.existsByOwnerIdAndFolderIsNullAndNameAndDeletedAtIsNull(ownerId, name)
+                : fileRepository.existsByOwnerIdAndFolderIdAndNameAndDeletedAtIsNull(ownerId, folder.getId(), name);
 
         if (taken) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
