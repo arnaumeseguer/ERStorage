@@ -1,0 +1,150 @@
+<div class="layout">
+  <app-sidebar />
+
+  <main class="content">
+    <header class="page-header">
+      <h1>Trash</h1>
+      @if (trash.isLoading() && trash.hasValue()) {
+        <span class="spinner refreshing" aria-label="Refreshing"></span>
+      }
+      <div class="header-actions">
+        <button
+          type="button"
+          class="btn-secondary btn-secondary--danger"
+          [disabled]="!trash.hasValue() || isEmpty()"
+          (click)="askToEmpty()"
+        >
+          <svg lucideTrash [size]="18" aria-hidden="true"></svg>
+          Empty trash
+        </button>
+      </div>
+    </header>
+
+    <p class="hint">
+      Things in the trash are deleted forever after {{ retentionDays() }} days. Until then, they still
+      count towards your storage.
+    </p>
+
+    @if (actionError()) {
+      <div class="action-error" role="alert">
+        <span>{{ actionError() }}</span>
+        <button type="button" (click)="actionError.set(null)" aria-label="Dismiss">
+          <svg lucideX [size]="16" aria-hidden="true"></svg>
+        </button>
+      </div>
+    }
+
+    @if (trash.error()) {
+      <div class="state" role="alert">
+        <svg lucideTriangleAlert class="state-icon" [size]="40" aria-hidden="true"></svg>
+        <p>Couldn't load the trash.</p>
+        <button type="button" class="btn-primary" (click)="trash.reload()">Try again</button>
+      </div>
+    } @else if (isEmpty()) {
+      <div class="state">
+        <svg lucideTrash2 class="state-icon" [size]="40" aria-hidden="true"></svg>
+        <p>The trash is empty.</p>
+        <p class="state-hint">What you delete waits here for {{ retentionDays() }} days.</p>
+      </div>
+    } @else if (trash.hasValue()) {
+      <table class="table">
+        <thead>
+          <tr>
+            <th class="col-name">Name</th>
+            <th class="col-size">Size</th>
+            <th class="col-date">Deleted</th>
+            <th class="col-left" title="When it will be deleted forever">Goes away</th>
+            <th class="col-actions"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.target.item.id) {
+            <tr (contextmenu)="onContextMenu($event, row)">
+              <td class="col-name">
+                <span class="name" [title]="row.target.item.name">
+                  @if (row.target.kind === 'folder') {
+                    <svg lucideFolder class="icon icon--folder" [size]="18" aria-hidden="true"></svg>
+                  } @else if (row.target.item.thumbnailUrl) {
+                    <img class="thumb" [src]="row.target.item.thumbnailUrl" alt="" loading="lazy" />
+                  } @else {
+                    <svg [lucideIcon]="fileIcon(row.target.item.contentType)" class="icon" [size]="18" aria-hidden="true"></svg>
+                  }
+                  <span class="name-text">{{ row.target.item.name }}</span>
+                </span>
+              </td>
+              <td class="col-size muted">
+                @if (row.target.kind === 'file') {
+                  {{ row.target.item.sizeBytes | fileSize }}
+                } @else {
+                  —
+                }
+              </td>
+              <td class="col-date muted">{{ row.deletedAt | date: 'mediumDate' }}</td>
+              <td class="col-left" [class.soon]="row.daysLeft <= 3">{{ daysLeftText(row) }}</td>
+              <td class="col-actions">
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="btn-small"
+                    [disabled]="busyId() !== null"
+                    [attr.aria-label]="'Restore ' + row.target.item.name"
+                    (click)="restore(row.target)"
+                  >
+                    @if (busyId() === row.target.item.id) {
+                      <span class="spinner" aria-hidden="true"></span>
+                    } @else {
+                      <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+                    }
+                    Restore
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-button icon-button--danger"
+                    title="Delete forever"
+                    [attr.aria-label]="'Delete ' + row.target.item.name + ' forever'"
+                    (click)="askToDelete(row.target)"
+                  >
+                    <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <div class="state">
+        <span class="spinner" aria-hidden="true"></span>
+        <p>Loading…</p>
+      </div>
+    }
+  </main>
+</div>
+
+@if (menu(); as menu) {
+  <app-context-menu [x]="menu.x" [y]="menu.y" [label]="menu.label" [items]="menu.items" (closed)="closeMenu()" />
+}
+
+@if (deleteTarget(); as target) {
+  <app-confirm-dialog
+    [heading]="target.kind === 'folder' ? 'Delete folder forever?' : 'Delete file forever?'"
+    [message]="deleteMessage(target)"
+    confirmLabel="Delete forever"
+    [busy]="busy()"
+    [error]="dialogError()"
+    (confirmed)="deleteForever(target)"
+    (cancelled)="closeConfirmation()"
+  />
+}
+
+@if (isEmptying()) {
+  <app-confirm-dialog
+    heading="Empty the trash?"
+    message="Everything in the trash will be deleted forever. This can't be undone."
+    confirmLabel="Empty trash"
+    [busy]="busy()"
+    [error]="dialogError()"
+    (confirmed)="empty()"
+    (cancelled)="closeConfirmation()"
+  />
+}

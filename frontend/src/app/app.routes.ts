@@ -22,6 +22,12 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/browser/browser-page/browser-page').then((m) => m.BrowserPage),
   },
+  {
+    path: 'trash',
+    title: 'Trash · ERStorage',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/trash/trash-page/trash-page').then((m) => m.TrashPage),
+  },
   { path: '', pathMatch: 'full', redirectTo: 'files' },
   { path: '**', redirectTo: 'files' },
 ];

@@ -20,6 +20,7 @@ export interface FolderResponse {
   parentId: string | null;
   createdAt: string;
   updatedAt: string;
+  deletedAt: string | null;
 }
 
 export interface BreadcrumbItem {
@@ -39,6 +40,7 @@ export interface FileResponse {
   thumbnailUrl: string | null;
   createdAt: string;
   updatedAt: string;
+  deletedAt: string | null;
 }
 
 export interface FolderContentsResponse {
@@ -46,6 +48,13 @@ export interface FolderContentsResponse {
   breadcrumbs: BreadcrumbItem[];
   folders: FolderResponse[];
   files: FileResponse[];
+}
+
+export interface TrashResponse {
+  folders: FolderResponse[];
+  files: FileResponse[];
+  /** Each item is deleted for good this many days after its deletedAt. */
+  retentionDays: number;
 }
 
 export interface DownloadUrlResponse {

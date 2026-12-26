@@ -435,6 +435,8 @@ tbody tr:focus-within .row-actions {
 @media (max-width: 720px) {
   .layout {
     grid-template-columns: 1fr;
+    /* Without this, a short page stretches the sidebar row to fill the screen. */
+    align-content: start;
   }
 
   .content {

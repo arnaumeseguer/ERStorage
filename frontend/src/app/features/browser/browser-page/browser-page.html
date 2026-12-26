@@ -159,8 +159,8 @@
                 <button
                   type="button"
                   class="icon-button icon-button--danger"
-                  title="Delete"
-                  [attr.aria-label]="'Delete ' + folder.name"
+                  title="Move to trash"
+                  [attr.aria-label]="'Move ' + folder.name + ' to the trash'"
                   (click)="openDialog({ type: 'delete', target: { kind: 'folder', item: folder } })"
                 >
                   <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
@@ -224,8 +224,8 @@
                 <button
                   type="button"
                   class="icon-button icon-button--danger"
-                  title="Delete"
-                  [attr.aria-label]="'Delete ' + file.name"
+                  title="Move to trash"
+                  [attr.aria-label]="'Move ' + file.name + ' to the trash'"
                   (click)="openDialog({ type: 'delete', target: { kind: 'file', item: file } })"
                 >
                   <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
@@ -309,8 +309,8 @@
                     <button
                       type="button"
                       class="icon-button icon-button--danger"
-                      title="Delete"
-                      [attr.aria-label]="'Delete ' + folder.name"
+                      title="Move to trash"
+                      [attr.aria-label]="'Move ' + folder.name + ' to the trash'"
                       (click)="openDialog({ type: 'delete', target: { kind: 'folder', item: folder } })"
                     >
                       <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
@@ -376,8 +376,8 @@
                     <button
                       type="button"
                       class="icon-button icon-button--danger"
-                      title="Delete"
-                      [attr.aria-label]="'Delete ' + file.name"
+                      title="Move to trash"
+                      [attr.aria-label]="'Move ' + file.name + ' to the trash'"
                       (click)="openDialog({ type: 'delete', target: { kind: 'file', item: file } })"
                     >
                       <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
@@ -445,9 +445,9 @@
 
 @if (deleteTarget(); as target) {
   <app-confirm-dialog
-    [heading]="target.kind === 'folder' ? 'Delete folder?' : 'Delete file?'"
+    [heading]="target.kind === 'folder' ? 'Move folder to the trash?' : 'Move file to the trash?'"
     [message]="deleteMessage(target)"
-    confirmLabel="Delete"
+    confirmLabel="Move to trash"
     [busy]="busy()"
     [error]="dialogError()"
     (confirmed)="remove(target)"

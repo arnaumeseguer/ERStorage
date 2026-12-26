@@ -36,6 +36,11 @@
   font-size: 0.85rem;
 }
 
+.nav {
+  display: grid;
+  gap: 0.2rem;
+}
+
 .nav a {
   display: flex;
   align-items: center;
@@ -153,7 +158,22 @@
     border-bottom: 1px solid var(--gray-200);
   }
 
-  .nav,
+  /* On a phone the menu becomes a row of tabs under the logo. */
+  .nav {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .nav a {
+    flex: 1;
+    justify-content: center;
+    border: 1px solid var(--gray-200);
+  }
+
+  .nav a.active {
+    border-color: var(--green-100);
+  }
+
   .spacer {
     display: none;
   }
