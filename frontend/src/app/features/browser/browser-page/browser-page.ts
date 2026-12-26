@@ -63,6 +63,12 @@ function savedViewMode(): ViewMode {
   }
 }
 
+/** Marks a drag that started inside ERStorage, so it is never confused with files from the computer. */
+const ITEM_DRAG_TYPE = 'application/x-erstorage-item';
+
+/** The id used for "My files" (the root folder) as a drop target. */
+const ROOT = 'root';
+
 function hasFiles(event: DragEvent): boolean {
   return event.dataTransfer?.types.includes('Files') ?? false;
 }
@@ -161,6 +167,9 @@ export class BrowserPage {
   protected readonly actionError = signal<string | null>(null);
   protected readonly downloadingId = signal<string | null>(null);
   protected readonly draggingFiles = signal(false);
+  /** The file or folder being dragged to move it, and the folder it is over. */
+  protected readonly draggedItem = signal<BrowserItem | null>(null);
+  protected readonly dropTarget = signal<string | null>(null);
   protected readonly droppedFiles = signal<File[]>([]);
   private dragDepth = 0;
 
@@ -286,6 +295,14 @@ export class BrowserPage {
   }
 
   protected onDragOver(event: DragEvent): void {
+    // Moving something: a folder that accepts it has already called preventDefault on the way up.
+    // If none did, the pointer is over something else, so no folder is lit up.
+    if (this.draggedItem()) {
+      if (!event.defaultPrevented) {
+        this.dropTarget.set(null);
+      }
+      return;
+    }
     if (!hasFiles(event)) {
       return;
     }
@@ -317,6 +334,91 @@ export class BrowserPage {
     if (files.length > 0 && this.canDropHere()) {
       this.openUpload(files);
     }
+  }
+
+  // ---------- moving by dragging ----------
+
+  protected onItemDragStart(event: DragEvent, item: BrowserItem): void {
+    if (!event.dataTransfer || this.busy()) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(ITEM_DRAG_TYPE, item.item.id);
+    // Firefox only starts a drag that carries some data in a standard type.
+    event.dataTransfer.setData('text/plain', item.item.name);
+    this.draggedItem.set(item);
+  }
+
+  protected onItemDragEnd(): void {
+    this.draggedItem.set(null);
+    this.dropTarget.set(null);
+  }
+
+  protected isDragged(id: string): boolean {
+    return this.draggedItem()?.item.id === id;
+  }
+
+  protected isDropTarget(folderId: string | null): boolean {
+    return this.dropTarget() === (folderId ?? ROOT);
+  }
+
+  /** folderId null means "My files". */
+  protected onTargetDragOver(event: DragEvent, folderId: string | null): void {
+    if (!this.canMoveInto(folderId)) {
+      return;
+    }
+    // Without preventDefault the browser doesn't allow dropping here.
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move';
+    }
+    this.dropTarget.set(folderId ?? ROOT);
+  }
+
+  protected onTargetDragLeave(event: DragEvent): void {
+    // dragleave also fires when the pointer goes onto a child of the target, which is still inside it.
+    // Some browsers don't say where it went (null): then onDragOver below decides.
+    const next = event.relatedTarget as Node | null;
+    const target = event.currentTarget as HTMLElement;
+    if (next && !target.contains(next)) {
+      this.dropTarget.set(null);
+    }
+  }
+
+  protected onTargetDrop(event: DragEvent, folderId: string | null): void {
+    const item = this.draggedItem();
+    if (!item || !this.canMoveInto(folderId)) {
+      return;
+    }
+    event.preventDefault();
+    this.onItemDragEnd();
+
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.api.move(item, folderId).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.contents.reload();
+      },
+      error: (error) => {
+        this.busy.set(false);
+        this.actionError.set(problemMessage(error));
+      },
+    });
+  }
+
+  /** A folder can't go into itself, and dropping something where it already is does nothing. */
+  private canMoveInto(folderId: string | null): boolean {
+    const dragged = this.draggedItem();
+    if (!dragged || this.busy()) {
+      return false;
+    }
+    if (dragged.kind === 'folder' && dragged.item.id === folderId) {
+      return false;
+    }
+    const currentParent = dragged.kind === 'folder' ? dragged.item.parentId : dragged.item.folderId;
+    return (currentParent ?? null) !== folderId;
   }
 
   private canDropHere(): boolean {
