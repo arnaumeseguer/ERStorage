@@ -89,6 +89,23 @@ public class S3StorageService implements StorageService {
         return s3Presigner.presignGetObject(presignRequest).url().toString();
     }
 
+    @Override
+    public String createViewUrl(String key, String contentType, Duration validFor) {
+        GetObjectRequest getRequest = GetObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .responseContentDisposition("inline")
+                .responseContentType(contentType)
+                .build();
+
+        GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
+                .signatureDuration(validFor)
+                .getObjectRequest(getRequest)
+                .build();
+
+        return s3Presigner.presignGetObject(presignRequest).url().toString();
+    }
+
     private void deleteBatch(List<ObjectIdentifier> batch) {
         s3Client.deleteObjects(DeleteObjectsRequest.builder()
                 .bucket(bucket)

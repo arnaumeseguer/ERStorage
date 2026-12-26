@@ -4,15 +4,20 @@ import com.erstorage.erstorageapi.common.LimitsProperties;
 import com.erstorage.erstorageapi.demo.DemoProperties;
 import com.erstorage.erstorageapi.folder.Folder;
 import com.erstorage.erstorageapi.folder.FolderRepository;
+import com.erstorage.erstorageapi.preview.PreviewType;
+import com.erstorage.erstorageapi.preview.ThumbnailGenerator;
 import com.erstorage.erstorageapi.storage.StorageService;
 import com.erstorage.erstorageapi.user.User;
 import com.erstorage.erstorageapi.user.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Duration;
@@ -24,9 +29,13 @@ import java.util.UUID;
 @Service
 public class FileService {
 
+    private static final Logger log = LoggerFactory.getLogger(FileService.class);
     private static final int MAX_NAME_LENGTH = 255;
     private static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
     private static final Duration DOWNLOAD_LINK_VALIDITY = Duration.ofMinutes(5);
+    // Longer than a download: the browser's PDF viewer can keep asking for more pages for a while.
+    private static final Duration PREVIEW_LINK_VALIDITY = Duration.ofMinutes(15);
+    private static final String THUMBNAIL_SUFFIX = "-thumb";
     private static final Set<String> BLOCKED_EXTENSIONS = Set.of(
             "exe", "bat", "cmd", "msi", "com", "scr", "ps1", "vbs", "sh"
     );
@@ -40,16 +49,21 @@ public class FileService {
     private final StorageService storageService;
     private final LimitsProperties limits;
     private final DemoProperties demo;
+    private final ThumbnailGenerator thumbnailGenerator;
+    private final FileResponseMapper responses;
 
     public FileService(FileRepository fileRepository, FolderRepository folderRepository,
                        UserRepository userRepository, StorageService storageService,
-                       LimitsProperties limits, DemoProperties demo) {
+                       LimitsProperties limits, DemoProperties demo,
+                       ThumbnailGenerator thumbnailGenerator, FileResponseMapper responses) {
         this.fileRepository = fileRepository;
         this.folderRepository = folderRepository;
         this.userRepository = userRepository;
         this.storageService = storageService;
         this.limits = limits;
         this.demo = demo;
+        this.thumbnailGenerator = thumbnailGenerator;
+        this.responses = responses;
     }
 
     // ---------- upload ----------
@@ -86,14 +100,36 @@ public class FileService {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not read the uploaded file", exception);
         }
 
+        String thumbnailKey = storeThumbnail(storageKey, PreviewType.of(contentType, name), upload);
+
         try {
-            FileEntity saved = fileRepository.saveAndFlush(
-                    new FileEntity(ownerId, folder, name, storageKey, contentType, size));
-            return FileResponse.from(saved);
+            FileEntity file = new FileEntity(ownerId, folder, name, storageKey, contentType, size);
+            file.attachThumbnail(thumbnailKey);
+            FileEntity saved = fileRepository.saveAndFlush(file);
+            return responses.toResponse(saved);
         } catch (RuntimeException exception) {
             storageService.delete(storageKey);
+            if (thumbnailKey != null) {
+                storageService.delete(thumbnailKey);
+            }
             throw exception;
         }
+    }
+
+    /** Saves a thumbnail next to the file and returns its key, or null if the file doesn't get one. */
+    private String storeThumbnail(String storageKey, PreviewType previewType, MultipartFile upload) {
+        return thumbnailGenerator.generate(previewType, upload.getSize(), upload)
+                .map(jpeg -> {
+                    String thumbnailKey = storageKey + THUMBNAIL_SUFFIX;
+                    try {
+                        storageService.store(thumbnailKey, new ByteArrayInputStream(jpeg), jpeg.length, "image/jpeg");
+                        return thumbnailKey;
+                    } catch (RuntimeException exception) {
+                        log.warn("Could not save the thumbnail of {}", storageKey, exception);
+                        return null;
+                    }
+                })
+                .orElse(null);
     }
 
     // ---------- download ----------
@@ -105,6 +141,21 @@ public class FileService {
         return new DownloadUrlResponse(url, DOWNLOAD_LINK_VALIDITY.toSeconds());
     }
 
+    // ---------- preview ----------
+
+    @Transactional(readOnly = true)
+    public PreviewUrlResponse getPreviewUrl(UUID ownerId, UUID fileId) {
+        FileEntity file = findOwnedFile(ownerId, fileId);
+        PreviewType type = PreviewType.of(file.getContentType(), file.getName());
+        if (type == null) {
+            throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "This file can't be previewed");
+        }
+
+        String contentType = type.servedContentType(file.getContentType(), file.getName());
+        String url = storageService.createViewUrl(file.getStorageKey(), contentType, PREVIEW_LINK_VALIDITY);
+        return new PreviewUrlResponse(url, type, PREVIEW_LINK_VALIDITY.toSeconds());
+    }
+
     // ---------- rename / move ----------
 
     @Transactional
@@ -113,7 +164,7 @@ public class FileService {
         String newName = request.name().trim();
 
         if (newName.equals(file.getName())) {
-            return FileResponse.from(file);
+            return responses.toResponse(file);
         }
 
         if (newName.contains("/") || newName.contains("\\")) {
@@ -126,7 +177,7 @@ public class FileService {
         ensureNameAvailable(ownerId, file.getFolder(), newName);
 
         file.rename(newName);
-        return FileResponse.from(file);
+        return responses.toResponse(file);
     }
 
     @Transactional
@@ -136,12 +187,12 @@ public class FileService {
 
         UUID currentFolderId = file.getFolder() == null ? null : file.getFolder().getId();
         if (Objects.equals(currentFolderId, request.folderId())) {
-            return FileResponse.from(file);
+            return responses.toResponse(file);
         }
 
         ensureNameAvailable(ownerId, target, file.getName());
         file.moveTo(target);
-        return FileResponse.from(file);
+        return responses.toResponse(file);
     }
 
     // ---------- delete ----------
@@ -154,6 +205,9 @@ public class FileService {
         fileRepository.flush();
         userRepository.releaseStorage(ownerId, file.getSizeBytes());
         storageService.delete(file.getStorageKey());
+        if (file.getThumbnailKey() != null) {
+            storageService.delete(file.getThumbnailKey());
+        }
     }
 
     // ---------- helpers ----------

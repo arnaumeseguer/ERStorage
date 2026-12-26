@@ -30,6 +30,8 @@ public class FileEntity {
 
     private long sizeBytes;
 
+    private String thumbnailKey;
+
     @CreationTimestamp
     @Column(updatable = false)
     private Instant createdAt;
@@ -57,6 +59,10 @@ public class FileEntity {
         this.folder = newFolder;
     }
 
+    public void attachThumbnail(String thumbnailKey) {
+        this.thumbnailKey = thumbnailKey;
+    }
+
     public UUID getId() {return id;}
     public UUID getOwnerId() {return ownerId;}
     public Folder getFolder() {return folder;}
@@ -64,6 +70,7 @@ public class FileEntity {
     public String getStorageKey() {return storageKey;}
     public String getContentType() {return contentType;}
     public long getSizeBytes() {return sizeBytes;}
+    public String getThumbnailKey() {return thumbnailKey;}
     public Instant getCreatedAt() {return createdAt;}
     public Instant getUpdatedAt() {return updatedAt;}
 

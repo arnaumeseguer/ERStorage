@@ -110,8 +110,13 @@ abstract class IntegrationTestBase {
 
     protected <T> ResponseEntity<T> upload(String token, String fileName, String content, UUID folderId,
                                            Class<T> responseType) {
+        return uploadBytes(token, fileName, content.getBytes(StandardCharsets.UTF_8), folderId, responseType);
+    }
+
+    protected <T> ResponseEntity<T> uploadBytes(String token, String fileName, byte[] content, UUID folderId,
+                                                Class<T> responseType) {
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
-        form.add("file", new ByteArrayResource(content.getBytes(StandardCharsets.UTF_8)) {
+        form.add("file", new ByteArrayResource(content) {
             @Override
             public String getFilename() {
                 return fileName;
