@@ -1,0 +1,91 @@
+<dialog
+  #dialog
+  class="preview"
+  autofocus
+  [attr.aria-label]="'Preview of ' + file().name"
+  (keydown)="onKeydown($event)"
+  (close)="closed.emit()"
+>
+  <header class="preview-header">
+    <div class="preview-title">
+      <h2 [title]="file().name">{{ file().name }}</h2>
+      <span class="preview-meta">
+        {{ file().sizeBytes | fileSize }}
+        @if (files().length > 1) {
+          · {{ index() + 1 }} of {{ files().length }}
+        }
+      </span>
+    </div>
+
+    <div class="preview-actions">
+      @if (preview.hasValue()) {
+        <a
+          class="icon-button icon-button--light"
+          [href]="preview.value().url"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Open in a new tab"
+          aria-label="Open in a new tab"
+        >
+          <svg lucideExternalLink [size]="18" aria-hidden="true"></svg>
+        </a>
+      }
+      <button
+        type="button"
+        class="icon-button icon-button--light"
+        title="Download"
+        aria-label="Download"
+        (click)="download.emit(file())"
+      >
+        <svg lucideDownload [size]="18" aria-hidden="true"></svg>
+      </button>
+      <button
+        type="button"
+        class="icon-button icon-button--light"
+        title="Close"
+        aria-label="Close"
+        (click)="close()"
+      >
+        <svg lucideX [size]="20" aria-hidden="true"></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="preview-stage" (click)="onBackdropClick($event)">
+    @if (errorMessage()) {
+      <div class="preview-state" role="alert">
+        <svg lucideFileX [size]="40" aria-hidden="true"></svg>
+        <p>{{ errorMessage() }}</p>
+        <button type="button" class="btn-primary" (click)="download.emit(file())">Download instead</button>
+      </div>
+    } @else if (preview.isLoading()) {
+      <div class="preview-state">
+        <span class="spinner" aria-label="Loading"></span>
+      </div>
+    } @else if (preview.hasValue()) {
+      @switch (preview.value().type) {
+        @case ('IMAGE') {
+          <img class="preview-image" [src]="preview.value().url" [alt]="file().name" />
+        }
+        @case ('PDF') {
+          <iframe class="preview-frame" [src]="frameUrl()" [title]="file().name"></iframe>
+        }
+        @case ('TEXT') {
+          <!-- sandbox: the text can never run anything -->
+          <iframe class="preview-frame preview-frame--text" sandbox="" [src]="frameUrl()" [title]="file().name"></iframe>
+        }
+      }
+    }
+
+    @if (hasPrevious()) {
+      <button type="button" class="nav nav--previous" aria-label="Previous file" (click)="previous()">
+        <svg lucideChevronLeft [size]="28" aria-hidden="true"></svg>
+      </button>
+    }
+    @if (hasNext()) {
+      <button type="button" class="nav nav--next" aria-label="Next file" (click)="next()">
+        <svg lucideChevronRight [size]="28" aria-hidden="true"></svg>
+      </button>
+    }
+  </div>
+</dialog>

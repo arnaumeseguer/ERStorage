@@ -30,6 +30,28 @@
         <span class="spinner refreshing" aria-label="Refreshing"></span>
       }
       <div class="header-actions">
+        <div class="view-toggle" role="group" aria-label="View">
+          <button
+            type="button"
+            [class.active]="viewMode() === 'list'"
+            [attr.aria-pressed]="viewMode() === 'list'"
+            title="List"
+            aria-label="List view"
+            (click)="setViewMode('list')"
+          >
+            <svg lucideList [size]="18" aria-hidden="true"></svg>
+          </button>
+          <button
+            type="button"
+            [class.active]="viewMode() === 'grid'"
+            [attr.aria-pressed]="viewMode() === 'grid'"
+            title="Grid"
+            aria-label="Grid view"
+            (click)="setViewMode('grid')"
+          >
+            <svg lucideLayoutGrid [size]="18" aria-hidden="true"></svg>
+          </button>
+        </div>
         <button
           type="button"
           class="btn-secondary"
@@ -79,6 +101,107 @@
           <p>This folder is empty.</p>
           <p class="state-hint">Drag files here or use Upload.</p>
         </div>
+      } @else if (viewMode() === 'grid') {
+        <ul class="grid" aria-label="Files and folders">
+          @for (folder of folders(); track folder.id) {
+            <li class="card">
+              <a class="card-main" [routerLink]="['/files', folder.id]" [title]="folder.name">
+                <span class="card-picture card-picture--folder">
+                  <svg lucideFolder [size]="44" aria-hidden="true"></svg>
+                </span>
+                <span class="card-name">{{ folder.name }}</span>
+                <span class="card-meta">Folder</span>
+              </a>
+              <div class="card-actions">
+                <button
+                  type="button"
+                  class="icon-button"
+                  title="Rename"
+                  [attr.aria-label]="'Rename ' + folder.name"
+                  (click)="openDialog({ type: 'rename', target: { kind: 'folder', item: folder } })"
+                >
+                  <svg lucidePencil [size]="16" aria-hidden="true"></svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  title="Move"
+                  [attr.aria-label]="'Move ' + folder.name"
+                  (click)="openDialog({ type: 'move', target: { kind: 'folder', item: folder } })"
+                >
+                  <svg lucideFolderInput [size]="16" aria-hidden="true"></svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-button icon-button--danger"
+                  title="Delete"
+                  [attr.aria-label]="'Delete ' + folder.name"
+                  (click)="openDialog({ type: 'delete', target: { kind: 'folder', item: folder } })"
+                >
+                  <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
+                </button>
+              </div>
+            </li>
+          }
+          @for (file of files(); track file.id) {
+            <li class="card">
+              <button type="button" class="card-main" [title]="file.name" (click)="openFile(file)">
+                <span class="card-picture">
+                  @if (showsThumbnail(file)) {
+                    <img [src]="file.thumbnailUrl" alt="" loading="lazy" (error)="onThumbnailError(file)" />
+                  } @else {
+                    <svg [lucideIcon]="fileIcon(file.contentType)" [size]="40" aria-hidden="true"></svg>
+                  }
+                </span>
+                <span class="card-name">{{ file.name }}</span>
+                <span class="card-meta">{{ file.sizeBytes | fileSize }}</span>
+              </button>
+              <div class="card-actions">
+                <button
+                  type="button"
+                  class="icon-button"
+                  title="Download"
+                  [attr.aria-label]="'Download ' + file.name"
+                  [disabled]="downloadingId() !== null"
+                  (click)="download(file)"
+                >
+                  @if (downloadingId() === file.id) {
+                    <span class="spinner" aria-hidden="true"></span>
+                  } @else {
+                    <svg lucideDownload [size]="16" aria-hidden="true"></svg>
+                  }
+                </button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  title="Rename"
+                  [attr.aria-label]="'Rename ' + file.name"
+                  (click)="openDialog({ type: 'rename', target: { kind: 'file', item: file } })"
+                >
+                  <svg lucidePencil [size]="16" aria-hidden="true"></svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  title="Move"
+                  [attr.aria-label]="'Move ' + file.name"
+                  (click)="openDialog({ type: 'move', target: { kind: 'file', item: file } })"
+                >
+                  <svg lucideFolderInput [size]="16" aria-hidden="true"></svg>
+                </button>
+                <button
+                  type="button"
+                  class="icon-button icon-button--danger"
+                  title="Delete"
+                  [attr.aria-label]="'Delete ' + file.name"
+                  (click)="openDialog({ type: 'delete', target: { kind: 'file', item: file } })"
+                >
+                  <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
       } @else {
         <table class="table">
           <thead>
@@ -157,8 +280,12 @@
             @for (file of files(); track file.id) {
               <tr>
                 <td class="col-name">
-                  <button type="button" class="name file-button" [title]="file.name" (click)="download(file)">
-                    <svg [lucideIcon]="fileIcon(file.contentType)" class="icon" [size]="18" aria-hidden="true"></svg>
+                  <button type="button" class="name file-button" [title]="file.name" (click)="openFile(file)">
+                    @if (showsThumbnail(file)) {
+                      <img class="thumb" [src]="file.thumbnailUrl" alt="" loading="lazy" (error)="onThumbnailError(file)" />
+                    } @else {
+                      <svg [lucideIcon]="fileIcon(file.contentType)" class="icon" [size]="18" aria-hidden="true"></svg>
+                    }
                     <span class="name-text">{{ file.name }}</span>
                   </button>
                 </td>
@@ -277,6 +404,15 @@
     [error]="dialogError()"
     (confirmed)="remove(target)"
     (cancelled)="closeDialog()"
+  />
+}
+
+@if (previewId(); as fileId) {
+  <app-preview-dialog
+    [files]="previewableFiles()"
+    [startId]="fileId"
+    (download)="download($event)"
+    (closed)="closeDialog()"
   />
 }
 

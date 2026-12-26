@@ -13,6 +13,8 @@ import {
   LucideFolderInput,
   LucideFolderOpen,
   LucideFolderPlus,
+  LucideLayoutGrid,
+  LucideList,
   LucidePencil,
   LucideSearchX,
   LucideTrash2,
@@ -31,12 +33,14 @@ import { FileSizePipe } from '../../../shared/file-size-pipe';
 import { NameDialog } from '../../../shared/name-dialog/name-dialog';
 import { SortKey, sortItems } from '../../../shared/sorting';
 import { MoveDialog } from '../move-dialog/move-dialog';
+import { PreviewDialog } from '../preview-dialog/preview-dialog';
 import { Sidebar } from '../sidebar/sidebar';
 import { UploadDialog } from '../upload-dialog/upload-dialog';
 
 type DialogState =
   | { type: 'create-folder' }
   | { type: 'upload' }
+  | { type: 'preview'; fileId: string }
   | { type: 'rename' | 'move' | 'delete'; target: BrowserItem };
 
 function targetOf(state: DialogState | null, type: 'rename' | 'move' | 'delete'): BrowserItem | null {
@@ -44,6 +48,19 @@ function targetOf(state: DialogState | null, type: 'rename' | 'move' | 'delete')
     return null;
   }
   return state.target;
+}
+
+type ViewMode = 'list' | 'grid';
+
+const VIEW_MODE_KEY = 'erstorage.view';
+
+/** The list or grid choice is remembered in this browser. Storage can be blocked, so errors are ignored. */
+function savedViewMode(): ViewMode {
+  try {
+    return localStorage.getItem(VIEW_MODE_KEY) === 'grid' ? 'grid' : 'list';
+  } catch {
+    return 'list';
+  }
 }
 
 function hasFiles(event: DragEvent): boolean {
@@ -60,6 +77,7 @@ function hasFiles(event: DragEvent): boolean {
     NameDialog,
     ConfirmDialog,
     MoveDialog,
+    PreviewDialog,
     UploadDialog,
     LucideDynamicIcon,
     LucideDownload,
@@ -67,6 +85,8 @@ function hasFiles(event: DragEvent): boolean {
     LucideFolderInput,
     LucideFolderOpen,
     LucideFolderPlus,
+    LucideLayoutGrid,
+    LucideList,
     LucidePencil,
     LucideSearchX,
     LucideTrash2,
@@ -119,6 +139,16 @@ export class BrowserPage {
     return sortItems(list, this.sortKey(), this.sortAscending());
   });
 
+  /** Files that can be opened in the preview, in the order they are shown. */
+  protected readonly previewableFiles = computed(() =>
+    this.files().filter((file) => file.previewType !== null),
+  );
+
+  protected readonly viewMode = signal<ViewMode>(savedViewMode());
+
+  /** Thumbnail links that failed (for example, they expired): those files show their icon instead. */
+  protected readonly brokenThumbnails = signal<ReadonlySet<string>>(new Set());
+
   protected readonly isEmpty = computed(
     () => this.folders().length === 0 && this.files().length === 0,
   );
@@ -139,6 +169,38 @@ export class BrowserPage {
   protected readonly renameTarget = computed(() => targetOf(this.dialog(), 'rename'));
   protected readonly moveTarget = computed(() => targetOf(this.dialog(), 'move'));
   protected readonly deleteTarget = computed(() => targetOf(this.dialog(), 'delete'));
+  protected readonly previewId = computed(() => {
+    const state = this.dialog();
+    return state?.type === 'preview' ? state.fileId : null;
+  });
+
+  protected setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    try {
+      localStorage.setItem(VIEW_MODE_KEY, mode);
+    } catch {
+      // Not saved: it only lasts until the page is reloaded.
+    }
+  }
+
+  protected showsThumbnail(file: FileResponse): boolean {
+    return file.thumbnailUrl !== null && !this.brokenThumbnails().has(file.thumbnailUrl);
+  }
+
+  protected onThumbnailError(file: FileResponse): void {
+    if (file.thumbnailUrl) {
+      this.brokenThumbnails.update((broken) => new Set(broken).add(file.thumbnailUrl!));
+    }
+  }
+
+  /** Clicking a file shows it if the browser can, and downloads it otherwise. */
+  protected openFile(file: FileResponse): void {
+    if (file.previewType) {
+      this.openDialog({ type: 'preview', fileId: file.id });
+    } else {
+      this.download(file);
+    }
+  }
 
   protected sortBy(key: SortKey): void {
     if (this.sortKey() === key) {

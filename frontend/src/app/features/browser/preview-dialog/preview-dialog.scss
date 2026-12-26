@@ -1,0 +1,144 @@
+.preview {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  max-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: rgb(15 23 42 / 0.95);
+  color: #fff;
+}
+
+.preview[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.preview::backdrop {
+  background: transparent;
+}
+
+.preview-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem 0.75rem 1.25rem;
+}
+
+.preview-title {
+  min-width: 0;
+}
+
+.preview-title h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-meta {
+  color: rgb(255 255 255 / 0.65);
+  font-size: 0.8rem;
+}
+
+.preview-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.icon-button--light {
+  width: 38px;
+  height: 38px;
+  color: rgb(255 255 255 / 0.85);
+}
+
+.icon-button--light:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+
+.preview-stage {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: 0;
+  padding: 0 4.5rem 1.5rem;
+}
+
+.preview-image {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 6px;
+  object-fit: contain;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.4);
+}
+
+.preview-frame {
+  width: min(1000px, 100%);
+  height: 100%;
+  border: none;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.preview-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  max-width: 360px;
+  color: rgb(255 255 255 / 0.8);
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.preview-state p {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.nav {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  transform: translateY(-50%);
+  transition: background 0.15s;
+}
+
+.nav:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+
+.nav--previous {
+  left: 1rem;
+}
+
+.nav--next {
+  right: 1rem;
+}
+
+@media (max-width: 720px) {
+  .preview-stage {
+    padding: 0 0.5rem 0.5rem;
+  }
+
+  .nav {
+    top: auto;
+    bottom: 1rem;
+    background: rgb(15 23 42 / 0.7);
+    transform: none;
+  }
+}
