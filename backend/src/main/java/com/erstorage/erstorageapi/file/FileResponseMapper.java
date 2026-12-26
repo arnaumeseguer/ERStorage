@@ -23,7 +23,8 @@ public class FileResponseMapper {
     public FileResponse toResponse(FileEntity file) {
         String thumbnailUrl = file.getThumbnailKey() == null
                 ? null
-                : storageService.createViewUrl(file.getThumbnailKey(), THUMBNAIL_CONTENT_TYPE, THUMBNAIL_LINK_VALIDITY);
+                : storageService.createViewUrl(file.getThumbnailKey(), null, THUMBNAIL_CONTENT_TYPE,
+                        THUMBNAIL_LINK_VALIDITY);
         return FileResponse.from(file, thumbnailUrl);
     }
 }

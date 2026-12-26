@@ -14,6 +14,9 @@ public interface StorageService {
 
     String createDownloadUrl(String key, String fileName, Duration validFor);
 
-    /** A temporary link that opens the object in the browser (inline) instead of downloading it. */
-    String createViewUrl(String key, String contentType, Duration validFor);
+    /**
+     * A temporary link that opens the object in the browser (inline) instead of downloading it.
+     * fileName can be null; if given, the browser uses it as the title and when saving the file.
+     */
+    String createViewUrl(String key, String fileName, String contentType, Duration validFor);
 }

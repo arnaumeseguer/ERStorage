@@ -12,13 +12,27 @@
       @if (trail().length === 0) {
         <span class="current" aria-current="page">Home</span>
       } @else {
-        <a routerLink="/files">Home</a>
+        <a
+          routerLink="/files"
+          [class.drop-target]="isDropTarget(null)"
+          (dragover)="onTargetDragOver($event, null)"
+          (dragleave)="onTargetDragLeave($event)"
+          (drop)="onTargetDrop($event, null)"
+          >Home</a
+        >
         @for (item of trail(); track item.id; let last = $last) {
           <span class="separator" aria-hidden="true">/</span>
           @if (last) {
             <span class="current" aria-current="page">{{ item.name }}</span>
           } @else {
-            <a [routerLink]="['/files', item.id]">{{ item.name }}</a>
+            <a
+              [routerLink]="['/files', item.id]"
+              [class.drop-target]="isDropTarget(item.id)"
+              (dragover)="onTargetDragOver($event, item.id)"
+              (dragleave)="onTargetDragLeave($event)"
+              (drop)="onTargetDrop($event, item.id)"
+              >{{ item.name }}</a
+            >
           }
         }
       }
@@ -104,7 +118,17 @@
       } @else if (viewMode() === 'grid') {
         <ul class="grid" aria-label="Files and folders">
           @for (folder of folders(); track folder.id) {
-            <li class="card">
+            <li
+              class="card"
+              draggable="true"
+              [class.dragging]="isDragged(folder.id)"
+              [class.drop-target]="isDropTarget(folder.id)"
+              (dragstart)="onItemDragStart($event, { kind: 'folder', item: folder })"
+              (dragend)="onItemDragEnd()"
+              (dragover)="onTargetDragOver($event, folder.id)"
+              (dragleave)="onTargetDragLeave($event)"
+              (drop)="onTargetDrop($event, folder.id)"
+            >
               <a class="card-main" [routerLink]="['/files', folder.id]" [title]="folder.name">
                 <span class="card-picture card-picture--folder">
                   <svg lucideFolder [size]="44" aria-hidden="true"></svg>
@@ -144,11 +168,17 @@
             </li>
           }
           @for (file of files(); track file.id) {
-            <li class="card">
+            <li
+              class="card"
+              draggable="true"
+              [class.dragging]="isDragged(file.id)"
+              (dragstart)="onItemDragStart($event, { kind: 'file', item: file })"
+              (dragend)="onItemDragEnd()"
+            >
               <button type="button" class="card-main" [title]="file.name" (click)="openFile(file)">
                 <span class="card-picture">
                   @if (showsThumbnail(file)) {
-                    <img [src]="file.thumbnailUrl" alt="" loading="lazy" (error)="onThumbnailError(file)" />
+                    <img [src]="file.thumbnailUrl" alt="" loading="lazy" draggable="false" (error)="onThumbnailError(file)" />
                   } @else {
                     <svg [lucideIcon]="fileIcon(file.contentType)" [size]="40" aria-hidden="true"></svg>
                   }
@@ -235,7 +265,16 @@
           </thead>
           <tbody>
             @for (folder of folders(); track folder.id) {
-              <tr>
+              <tr
+              draggable="true"
+              [class.dragging]="isDragged(folder.id)"
+              [class.drop-target]="isDropTarget(folder.id)"
+              (dragstart)="onItemDragStart($event, { kind: 'folder', item: folder })"
+              (dragend)="onItemDragEnd()"
+              (dragover)="onTargetDragOver($event, folder.id)"
+              (dragleave)="onTargetDragLeave($event)"
+              (drop)="onTargetDrop($event, folder.id)"
+              >
                 <td class="col-name">
                   <a class="name" [routerLink]="['/files', folder.id]" [title]="folder.name">
                     <svg lucideFolder class="icon icon--folder" [size]="18" aria-hidden="true"></svg>
@@ -278,11 +317,16 @@
               </tr>
             }
             @for (file of files(); track file.id) {
-              <tr>
+              <tr
+              draggable="true"
+              [class.dragging]="isDragged(file.id)"
+              (dragstart)="onItemDragStart($event, { kind: 'file', item: file })"
+              (dragend)="onItemDragEnd()"
+              >
                 <td class="col-name">
                   <button type="button" class="name file-button" [title]="file.name" (click)="openFile(file)">
                     @if (showsThumbnail(file)) {
-                      <img class="thumb" [src]="file.thumbnailUrl" alt="" loading="lazy" (error)="onThumbnailError(file)" />
+                      <img class="thumb" [src]="file.thumbnailUrl" alt="" loading="lazy" draggable="false" (error)="onThumbnailError(file)" />
                     } @else {
                       <svg [lucideIcon]="fileIcon(file.contentType)" class="icon" [size]="18" aria-hidden="true"></svg>
                     }

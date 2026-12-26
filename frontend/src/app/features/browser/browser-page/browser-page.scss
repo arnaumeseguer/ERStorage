@@ -19,8 +19,17 @@
 }
 
 .breadcrumbs a {
+  margin: -0.2rem -0.4rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 6px;
   color: var(--gray-500);
   text-decoration: none;
+}
+
+.breadcrumbs a.drop-target {
+  background: var(--green-100);
+  box-shadow: 0 0 0 2px var(--green-500);
+  color: var(--green-700);
 }
 
 .breadcrumbs a:hover {
@@ -104,6 +113,17 @@ tbody tr:last-child td {
 
 tbody tr:hover {
   background: var(--green-50);
+}
+
+/* Moving by dragging: the item that moves fades, and the folder it would go into lights up. */
+.dragging {
+  opacity: 0.45;
+}
+
+tbody tr.drop-target {
+  background: var(--green-100);
+  outline: 2px solid var(--green-500);
+  outline-offset: -2px;
 }
 
 th {
@@ -329,6 +349,12 @@ tbody tr:focus-within .row-actions {
 .card:focus-within {
   border-color: var(--green-500);
   box-shadow: 0 4px 14px rgb(15 23 42 / 0.08);
+}
+
+.card.drop-target {
+  border-color: var(--green-500);
+  background: var(--green-50);
+  box-shadow: 0 0 0 3px var(--green-100);
 }
 
 .card-main {

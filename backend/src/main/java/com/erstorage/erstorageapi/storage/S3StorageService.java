@@ -90,11 +90,15 @@ public class S3StorageService implements StorageService {
     }
 
     @Override
-    public String createViewUrl(String key, String contentType, Duration validFor) {
+    public String createViewUrl(String key, String fileName, String contentType, Duration validFor) {
+        String contentDisposition = fileName == null
+                ? "inline"
+                : ContentDisposition.inline().filename(fileName, StandardCharsets.UTF_8).build().toString();
+
         GetObjectRequest getRequest = GetObjectRequest.builder()
                 .bucket(bucket)
                 .key(key)
-                .responseContentDisposition("inline")
+                .responseContentDisposition(contentDisposition)
                 .responseContentType(contentType)
                 .build();
 

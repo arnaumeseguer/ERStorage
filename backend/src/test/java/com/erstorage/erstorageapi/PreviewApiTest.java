@@ -35,7 +35,7 @@ class PreviewApiTest extends IntegrationTestBase {
 
     @BeforeEach
     void storageGivesViewLinks() {
-        when(storageService.createViewUrl(anyString(), anyString(), any(Duration.class))).thenReturn(VIEW_URL);
+        when(storageService.createViewUrl(anyString(), any(), anyString(), any(Duration.class))).thenReturn(VIEW_URL);
     }
 
     @Test
@@ -76,7 +76,8 @@ class PreviewApiTest extends IntegrationTestBase {
         assertThat(preview.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(preview.getBody().type()).isEqualTo(PreviewType.TEXT);
         assertThat(preview.getBody().url()).isEqualTo(VIEW_URL);
-        verify(storageService).createViewUrl(startsWith("users/"), eq("text/plain; charset=utf-8"), any(Duration.class));
+        verify(storageService).createViewUrl(startsWith("users/"), eq("notes.txt"), eq("text/plain; charset=utf-8"),
+                any(Duration.class));
     }
 
     @Test
