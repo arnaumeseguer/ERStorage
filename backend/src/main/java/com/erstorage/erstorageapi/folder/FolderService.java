@@ -2,6 +2,7 @@ package com.erstorage.erstorageapi.folder;
 
 import com.erstorage.erstorageapi.file.FileRepository;
 import com.erstorage.erstorageapi.file.FileResponse;
+import com.erstorage.erstorageapi.file.FileResponseMapper;
 import com.erstorage.erstorageapi.file.StoredObject;
 import com.erstorage.erstorageapi.storage.StorageService;
 import com.erstorage.erstorageapi.user.UserRepository;
@@ -19,14 +20,16 @@ public class FolderService {
     private final FileRepository fileRepository;
     private final UserRepository userRepository;
     private final StorageService storageService;
-
+    private final FileResponseMapper fileResponses;
 
     public FolderService(FolderRepository folderRepository, FileRepository fileRepository,
-                         UserRepository userRepository, StorageService storageService) {
+                         UserRepository userRepository, StorageService storageService,
+                         FileResponseMapper fileResponses) {
         this.folderRepository = folderRepository;
         this.fileRepository = fileRepository;
         this.userRepository = userRepository;
         this.storageService = storageService;
+        this.fileResponses = fileResponses;
     }
 
     // --------------> Reading <--------------
@@ -42,7 +45,7 @@ public class FolderService {
         List<FileResponse> files = fileRepository
                 .findByOwnerIdAndFolderIsNullOrderByNameAsc(ownerId)
                 .stream()
-                .map(FileResponse::from)
+                .map(fileResponses::toResponse)
                 .toList();
 
         return new FolderContentsResponse(null, List.of(), folders, files);
@@ -61,7 +64,7 @@ public class FolderService {
         List<FileResponse> files = fileRepository
                 .findByOwnerIdAndFolderIdOrderByNameAsc(ownerId, folder.getId())
                 .stream()
-                .map(FileResponse::from)
+                .map(fileResponses::toResponse)
                 .toList();
 
         return new FolderContentsResponse(FolderResponse.from(folder), buildBreadcrumbs(folder), subfolders, files);
@@ -117,7 +120,13 @@ public class FolderService {
         List<StoredObject> storedObjects = fileRepository.findStoredObjectsInFolders(ownerId, folderIds);
 
         long totalBytes = storedObjects.stream().mapToLong(StoredObject::sizeBytes).sum();
-        List<String> storageKeys = storedObjects.stream().map(StoredObject::storageKey).toList();
+        List<String> storageKeys = new ArrayList<>();
+        for (StoredObject object : storedObjects) {
+            storageKeys.add(object.storageKey());
+            if (object.thumbnailKey() != null) {
+                storageKeys.add(object.thumbnailKey());
+            }
+        }
 
         folderRepository.delete(folder);
         folderRepository.flush();

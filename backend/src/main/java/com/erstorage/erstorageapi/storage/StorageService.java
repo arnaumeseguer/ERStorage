@@ -13,4 +13,7 @@ public interface StorageService {
     void deleteAll(Collection<String> keys);
 
     String createDownloadUrl(String key, String fileName, Duration validFor);
+
+    /** A temporary link that opens the object in the browser (inline) instead of downloading it. */
+    String createViewUrl(String key, String contentType, Duration validFor);
 }

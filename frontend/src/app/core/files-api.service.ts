@@ -8,6 +8,7 @@ import {
   FileResponse,
   FolderContentsResponse,
   FolderResponse,
+  PreviewUrlResponse,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -42,6 +43,10 @@ export class FilesApiService {
 
   getDownloadUrl(fileId: string): Observable<DownloadUrlResponse> {
     return this.http.get<DownloadUrlResponse>(`${this.baseUrl}/files/${fileId}/download`);
+  }
+
+  getPreviewUrl(fileId: string): Observable<PreviewUrlResponse> {
+    return this.http.get<PreviewUrlResponse>(`${this.baseUrl}/files/${fileId}/preview`);
   }
 
   upload(file: File, folderId: string | null): Observable<HttpEvent<FileResponse>> {

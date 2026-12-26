@@ -27,12 +27,16 @@ export interface BreadcrumbItem {
   name: string;
 }
 
+export type PreviewType = 'IMAGE' | 'PDF' | 'TEXT';
+
 export interface FileResponse {
   id: string;
   name: string;
   folderId: string | null;
   contentType: string;
   sizeBytes: number;
+  previewType: PreviewType | null;
+  thumbnailUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -46,6 +50,12 @@ export interface FolderContentsResponse {
 
 export interface DownloadUrlResponse {
   url: string;
+  expiresInSeconds: number;
+}
+
+export interface PreviewUrlResponse {
+  url: string;
+  type: PreviewType;
   expiresInSeconds: number;
 }
 

@@ -9,7 +9,6 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.awt.*;
 import java.util.UUID;
 
 
@@ -34,6 +33,11 @@ public class FileController {
     @GetMapping("/{id}/download")
     public DownloadUrlResponse download(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         return fileService.getDownloadUrl(CurrentUser.id(jwt), id);
+    }
+
+    @GetMapping("/{id}/preview")
+    public PreviewUrlResponse preview(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return fileService.getPreviewUrl(CurrentUser.id(jwt), id);
     }
 
     @PatchMapping("/{id}/rename")
