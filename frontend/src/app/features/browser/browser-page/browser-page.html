@@ -7,7 +7,7 @@
 >
   <app-sidebar />
 
-  <main class="content">
+  <main class="content" (contextmenu)="onBackgroundContextMenu($event)">
     <nav class="breadcrumbs" aria-label="Breadcrumb">
       @if (trail().length === 0) {
         <span class="current" aria-current="page">Home</span>
@@ -124,6 +124,7 @@
               [class.dragging]="isDragged(folder.id)"
               [class.drop-target]="isDropTarget(folder.id)"
               (dragstart)="onItemDragStart($event, { kind: 'folder', item: folder })"
+              (contextmenu)="onItemContextMenu($event, { kind: 'folder', item: folder })"
               (dragend)="onItemDragEnd()"
               (dragover)="onTargetDragOver($event, folder.id)"
               (dragleave)="onTargetDragLeave($event)"
@@ -173,6 +174,7 @@
               draggable="true"
               [class.dragging]="isDragged(file.id)"
               (dragstart)="onItemDragStart($event, { kind: 'file', item: file })"
+              (contextmenu)="onItemContextMenu($event, { kind: 'file', item: file })"
               (dragend)="onItemDragEnd()"
             >
               <button type="button" class="card-main" [title]="file.name" (click)="openFile(file)">
@@ -270,6 +272,7 @@
               [class.dragging]="isDragged(folder.id)"
               [class.drop-target]="isDropTarget(folder.id)"
               (dragstart)="onItemDragStart($event, { kind: 'folder', item: folder })"
+              (contextmenu)="onItemContextMenu($event, { kind: 'folder', item: folder })"
               (dragend)="onItemDragEnd()"
               (dragover)="onTargetDragOver($event, folder.id)"
               (dragleave)="onTargetDragLeave($event)"
@@ -321,6 +324,7 @@
               draggable="true"
               [class.dragging]="isDragged(file.id)"
               (dragstart)="onItemDragStart($event, { kind: 'file', item: file })"
+              (contextmenu)="onItemContextMenu($event, { kind: 'file', item: file })"
               (dragend)="onItemDragEnd()"
               >
                 <td class="col-name">
@@ -448,6 +452,16 @@
     [error]="dialogError()"
     (confirmed)="remove(target)"
     (cancelled)="closeDialog()"
+  />
+}
+
+@if (menu(); as menu) {
+  <app-context-menu
+    [x]="menu.x"
+    [y]="menu.y"
+    [label]="menu.label"
+    [items]="menu.items"
+    (closed)="closeMenu()"
   />
 }
 
