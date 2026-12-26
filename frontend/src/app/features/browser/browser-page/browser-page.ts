@@ -2,13 +2,14 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { Title } from '@angular/platform-browser';
 import { DatePipe } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import {
   LucideArrowDown,
   LucideArrowUp,
   LucideDownload,
   LucideDynamicIcon,
+  LucideEye,
   LucideFolder,
   LucideFolderInput,
   LucideFolderOpen,
@@ -28,6 +29,7 @@ import { FilesApiService } from '../../../core/files-api.service';
 import { httpStatus, problemMessage } from '../../../core/http-errors';
 import { BrowserItem, FileResponse } from '../../../core/models';
 import { ConfirmDialog } from '../../../shared/confirm-dialog/confirm-dialog';
+import { ContextMenu, ContextMenuItem } from '../../../shared/context-menu/context-menu';
 import { fileIcon } from '../../../shared/file-icon';
 import { FileSizePipe } from '../../../shared/file-size-pipe';
 import { NameDialog } from '../../../shared/name-dialog/name-dialog';
@@ -69,8 +71,27 @@ const ITEM_DRAG_TYPE = 'application/x-erstorage-item';
 /** The id used for "My files" (the root folder) as a drop target. */
 const ROOT = 'root';
 
+interface OpenMenu {
+  x: number;
+  y: number;
+  label: string;
+  items: ContextMenuItem[];
+}
+
 function hasFiles(event: DragEvent): boolean {
   return event.dataTransfer?.types.includes('Files') ?? false;
+}
+
+/**
+ * Where the menu opens: at the pointer, or under the element when it was opened from the keyboard
+ * (the menu key or Shift+F10), which gives no pointer position.
+ */
+function menuPosition(event: MouseEvent): { x: number; y: number } {
+  if (event.clientX === 0 && event.clientY === 0) {
+    const box = (event.target as HTMLElement).getBoundingClientRect();
+    return { x: box.left + 16, y: box.bottom };
+  }
+  return { x: event.clientX, y: event.clientY };
 }
 
 @Component({
@@ -82,6 +103,7 @@ function hasFiles(event: DragEvent): boolean {
     Sidebar,
     NameDialog,
     ConfirmDialog,
+    ContextMenu,
     MoveDialog,
     PreviewDialog,
     UploadDialog,
@@ -106,6 +128,7 @@ function hasFiles(event: DragEvent): boolean {
 export class BrowserPage {
   private readonly api = inject(FilesApiService);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   readonly folderId = input<string>();
 
@@ -221,6 +244,7 @@ export class BrowserPage {
   }
 
   protected openDialog(state: DialogState): void {
+    this.menu.set(null);
     this.dialogError.set(null);
     this.dialog.set(state);
   }
@@ -336,6 +360,83 @@ export class BrowserPage {
     }
   }
 
+  // ---------- right-click menu ----------
+
+  protected readonly menu = signal<OpenMenu | null>(null);
+  private menuOpener: HTMLElement | null = null;
+
+  protected onItemContextMenu(event: MouseEvent, target: BrowserItem): void {
+    event.preventDefault();
+    // Stops here, so the menu of the empty area doesn't open too.
+    event.stopPropagation();
+    this.rememberOpener(event);
+    const { x, y } = menuPosition(event);
+    this.menu.set({ x, y, label: `Actions for ${target.item.name}`, items: this.itemActions(target) });
+  }
+
+  /** Gives the focus back to the row or card the menu was opened from, for keyboard users. */
+  protected closeMenu(): void {
+    this.menu.set(null);
+    const opener = this.menuOpener;
+    this.menuOpener = null;
+    // Waits until the menu is gone. If an action opened a dialog, the dialog keeps the focus.
+    setTimeout(() => {
+      if (opener?.isConnected && document.activeElement === document.body) {
+        opener.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  private rememberOpener(event: MouseEvent): void {
+    this.menuOpener = (event.target as HTMLElement).closest<HTMLElement>('a, button');
+  }
+
+  /** Right click on the empty part of the page: the actions of the folder itself. */
+  protected onBackgroundContextMenu(event: MouseEvent): void {
+    if (!this.contents.hasValue() || this.dialog() !== null) {
+      return;
+    }
+    event.preventDefault();
+    this.rememberOpener(event);
+    const { x, y } = menuPosition(event);
+    this.menu.set({
+      x,
+      y,
+      label: `Actions for ${this.title()}`,
+      items: [
+        { label: 'New folder', icon: LucideFolderPlus, action: () => this.openDialog({ type: 'create-folder' }) },
+        { label: 'Upload files', icon: LucideUpload, action: () => this.openUpload() },
+      ],
+    });
+  }
+
+  private itemActions(target: BrowserItem): ContextMenuItem[] {
+    const common: ContextMenuItem[] = [
+      { label: 'Rename', icon: LucidePencil, action: () => this.openDialog({ type: 'rename', target }), separated: true },
+      { label: 'Move to…', icon: LucideFolderInput, action: () => this.openDialog({ type: 'move', target }) },
+      {
+        label: 'Delete',
+        icon: LucideTrash2,
+        action: () => this.openDialog({ type: 'delete', target }),
+        danger: true,
+        separated: true,
+      },
+    ];
+
+    if (target.kind === 'folder') {
+      return [
+        { label: 'Open', icon: LucideFolderOpen, action: () => this.router.navigate(['/files', target.item.id]) },
+        ...common,
+      ];
+    }
+
+    const file = target.item;
+    const opening: ContextMenuItem[] = file.previewType
+      ? [{ label: 'Preview', icon: LucideEye, action: () => this.openFile(file) }]
+      : [];
+    return [...opening, { label: 'Download', icon: LucideDownload, action: () => this.download(file) }, ...common];
+  }
+
   // ---------- moving by dragging ----------
 
   protected onItemDragStart(event: DragEvent, item: BrowserItem): void {
@@ -343,6 +444,7 @@ export class BrowserPage {
       event.preventDefault();
       return;
     }
+    this.menu.set(null);
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData(ITEM_DRAG_TYPE, item.item.id);
     // Firefox only starts a drag that carries some data in a standard type.

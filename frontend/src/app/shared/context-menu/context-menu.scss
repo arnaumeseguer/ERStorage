@@ -1,0 +1,79 @@
+.context-menu {
+  position: fixed;
+  z-index: 20;
+  min-width: 190px;
+  padding: 0.35rem;
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgb(15 23 42 / 0.16);
+  /* Invisible until it has been measured and placed, so it never flashes in the wrong spot.
+     (Not visibility: hidden, because then its first item couldn't get the focus.) */
+  opacity: 0;
+  pointer-events: none;
+}
+
+.context-menu.ready {
+  opacity: 1;
+  pointer-events: auto;
+  animation: appear 0.1s ease-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--gray-900);
+  font-size: 0.9rem;
+  text-align: left;
+  outline: none;
+}
+
+.item svg {
+  color: var(--gray-500);
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--green-50);
+  color: var(--green-700);
+}
+
+.item:hover svg,
+.item:focus-visible svg {
+  color: var(--green-700);
+}
+
+.item--danger,
+.item--danger svg {
+  color: var(--red-600);
+}
+
+.item--danger:hover,
+.item--danger:focus-visible {
+  background: var(--red-50);
+  color: var(--red-600);
+}
+
+.item--danger:hover svg,
+.item--danger:focus-visible svg {
+  color: var(--red-600);
+}
+
+.separator {
+  height: 1px;
+  margin: 0.3rem 0.35rem;
+  background: var(--gray-200);
+}
